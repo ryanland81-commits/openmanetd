@@ -1,0 +1,68 @@
+# Checks the battery branch of this fork and commits the built dashboard, which
+# the firmware build embeds.
+name: "PiSugar battery"
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - pisugar-battery
+
+permissions:
+  contents: read
+
+jobs:
+  go:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          submodules: "recursive"
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: "go.mod"
+      - name: Install dependencies
+        run: sudo apt update && sudo apt install -y build-essential libnl-3-dev libnl-genl-3-dev libgps-dev libcap-dev libopus-dev libopusfile-dev pkg-config portaudio19-dev batctl net-tools alfred iproute2 libhidapi-dev libusb-1.0-0-dev libudev-dev libpam0g-dev
+      - run: make alfred
+      - name: Format
+        run: test -z "$(gofmt -l cmd internal | tee /dev/stderr)"
+      - name: Vet
+        if: always()
+        run: go vet ./...
+      - name: Unit tests
+        if: always()
+        run: go test -race -timeout 300s ./internal/...
+      - name: Integration tests
+        if: always()
+        run: go test -tags integration -timeout 120s ./internal/...
+      - name: Lint
+        if: always()
+        uses: golangci/golangci-lint-action@v9
+        with:
+          version: v2.13.1
+
+  frontend:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v5
+      - uses: pnpm/action-setup@v4
+        with:
+          package_json_file: frontend/package.json
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: "pnpm"
+          cache-dependency-path: frontend/pnpm-lock.yaml
+      - run: make lint-frontend
+      - run: make test-frontend
+      - run: make frontend
+      - name: Commit the built dashboard
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add static/
+          git diff --staged --quiet && exit 0
+          git commit -m "ci: build frontend static assets"
+          git push
