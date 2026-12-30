@@ -608,6 +608,7 @@ button.lat-select:disabled { color: var(--dim); cursor: not-allowed; }
 .big-num.ok { color: var(--ok); }
 .big-num.warn { color: var(--warn); }
 .big-num.crit { color: var(--crit); }
+.big-num.muted { color: var(--muted); }
 
 /* ------------------------------------------------------------------ progress bars */
 
@@ -717,6 +718,30 @@ input[type="range"].lat-slider:disabled {
   box-shadow: 0 0 4px var(--accent);
 }
 .spark.warn > span { background: var(--warn); box-shadow: 0 0 4px var(--warn); }
+.spark.ok > span { background: var(--ok); box-shadow: none; }
+.spark.crit > span { background: var(--crit); box-shadow: 0 0 4px var(--crit); }
+.spark.short { height: 36px; }
+
+/* ------------------------------------------------------------------ battery cell */
+
+.batt-cell {
+  display: flex;
+  align-items: center;
+  flex: 0 0 104px;
+}
+.batt-cell > .body {
+  flex: 1;
+  display: flex;
+  gap: 2px;
+  height: 34px;
+  padding: 3px;
+  border: 1px solid var(--border-hi);
+}
+.batt-cell > .body > span { flex: 1; background: var(--border-subtle); }
+.batt-cell > .nub { width: 4px; height: 14px; background: var(--border-hi); }
+.batt-cell.ok > .body > .on { background: var(--ok); box-shadow: 0 0 4px var(--ok); }
+.batt-cell.warn > .body > .on { background: var(--warn); box-shadow: 0 0 4px var(--warn); }
+.batt-cell.crit > .body > .on { background: var(--crit); box-shadow: 0 0 4px var(--crit); }
 
 /* ------------------------------------------------------------------ signal bars */
 

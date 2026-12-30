@@ -28,8 +28,10 @@ export function findLostPeers(peerHistory, currentNamesUpper, nowMs, lostMs, for
   return out;
 }
 
-export function classifyAlerts({ mesh, lostPeers = [], delta }) {
+export function classifyAlerts({ mesh, lostPeers = [], delta, battery = null }) {
   const out = [];
+  // First, so the cap below can never drop it.
+  if (battery) out.push(battery);
   if (mesh?.status?.connected) {
     out.push({ level: 'ok', text: 'MESH UP · CONVERGED' });
   } else {

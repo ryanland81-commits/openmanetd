@@ -52,6 +52,41 @@ func TestGNSSsupoorted(t *testing.T) {
 	}
 }
 
+func TestBatterySupported(t *testing.T) {
+	origNewBoardConfigInfo := newBoardConfigInfoFn
+
+	defer func() { newBoardConfigInfoFn = origNewBoardConfigInfo }()
+
+	tests := map[string]bool{
+		BCM2711_MM6108_SPI:  true,
+		BCM2711_MM6108_SDIO: true,
+		BCM2711_MM8108_USB:  true,
+		BCM2710_MM6108_SPI:  false,
+		HalowLink2:          false,
+		"unknown-board-xyz": false,
+	}
+
+	for modelID, want := range tests {
+		t.Run(modelID, func(t *testing.T) {
+			newBoardConfigInfoFn = func() (*Board, error) {
+				return &Board{Model: Model{ID: modelID}}, nil
+			}
+
+			if got := BatterySupported(); got != want {
+				t.Errorf("BatterySupported() = %v, want %v", got, want)
+			}
+		})
+	}
+
+	newBoardConfigInfoFn = func() (*Board, error) {
+		return nil, errors.New("board config not available")
+	}
+
+	if BatterySupported() {
+		t.Error("BatterySupported() with config error = true, want false")
+	}
+}
+
 func TestGNSSsupoorted_BoardConfigError(t *testing.T) {
 	origNewBoardConfigInfo := newBoardConfigInfoFn
 

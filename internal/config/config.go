@@ -79,6 +79,17 @@ const (
 	DefaultCommsRoapiMaxTalk time.Duration = 60 * time.Second
 	CommsRoapiMaxTalkMin     time.Duration = 10 * time.Second
 	CommsRoapiMaxTalkMax     time.Duration = 600 * time.Second
+	// Battery shutdown defaults and clamp bounds, keys battery.shutdownPercent
+	// and battery.shutdownDelaySeconds. A percent of 0 or less turns the
+	// shutdown off.
+	DefaultBatteryShutdownPercent int           = 10
+	BatteryShutdownPercentMin     int           = 5
+	BatteryShutdownPercentMax     int           = 50
+	DefaultBatteryShutdownDelay   time.Duration = 30 * time.Second
+	BatteryShutdownDelayMin       time.Duration = 10 * time.Second
+	BatteryShutdownDelayMax       time.Duration = 300 * time.Second
+	DefaultBatteryEnable          bool          = true
+	DefaultBatterySoftButton      bool          = true
 	// DefaultCommsAudioSpeakerVolume is the hardware speaker (DAC) volume
 	// percent applied when comms.audio.speakerVolume is unset. 100% maps to
 	// the CM108B DAC maximum of 0 dB — the chip has no positive playback
@@ -358,6 +369,12 @@ type Config struct {
 	CommsLinkAlertsRestoredTone bool
 	CommsRoapiEnable            bool
 	CommsRoapiRequireToken      bool
+
+	// Battery monitor of a Raspberry Pi 4B
+	BatteryShutdownDelay   time.Duration
+	BatteryShutdownPercent int
+	BatteryEnable          bool
+	BatterySoftButton      bool
 }
 
 // New creates a new Config instance with the given viper instance.
@@ -923,6 +940,8 @@ func (c *Config) reload() (warn func()) { //nolint:gocognit,gocyclo
 		DefaultCommsRoapiRequireToken, &c.roapiRequireTokenWarned)
 	c.BluetoothManaged, warnManaged = c.yesNo("bluetooth.managed",
 		DefaultBluetoothManaged, &c.bluetoothManagedWarned)
+
+	c.loadBattery()
 
 	// Load auth configuration
 	if c.v.IsSet("auth.enable") {
@@ -1866,6 +1885,81 @@ func parseDurationOrDefault(raw string, def time.Duration) time.Duration {
 	}
 
 	return d
+}
+
+// loadBattery reads the battery.* values. The caller holds c.mu.
+func (c *Config) loadBattery() {
+	c.BatteryEnable = DefaultBatteryEnable
+	if c.v.IsSet("battery.enable") {
+		c.BatteryEnable = c.v.GetBool("battery.enable")
+	}
+
+	c.BatterySoftButton = DefaultBatterySoftButton
+	if c.v.IsSet("battery.softButton") {
+		c.BatterySoftButton = c.v.GetBool("battery.softButton")
+	}
+
+	c.BatteryShutdownPercent = c.batteryShutdownPercent()
+	c.BatteryShutdownDelay = c.clampedSeconds("battery.shutdownDelaySeconds",
+		DefaultBatteryShutdownDelay, BatteryShutdownDelayMin, BatteryShutdownDelayMax)
+}
+
+// batteryShutdownPercent returns 0 when the shutdown is off. A value that is
+// not a number reads as unset, because GetInt would read it as 0 and a typing
+// error would silently turn the shutdown off.
+func (c *Config) batteryShutdownPercent() int {
+	const key = "battery.shutdownPercent"
+
+	raw := c.v.Get(key)
+	if _, isBool := raw.(bool); raw == nil || isBool || raw == "" {
+		return DefaultBatteryShutdownPercent
+	}
+
+	percent, err := cast.ToFloat64E(raw)
+	if err != nil || math.IsNaN(percent) {
+		return DefaultBatteryShutdownPercent
+	}
+
+	if percent <= 0 {
+		return 0
+	}
+
+	return int(min(max(percent, float64(BatteryShutdownPercentMin)), float64(BatteryShutdownPercentMax)))
+}
+
+// GetBatteryEnable reports whether the battery is monitored. Defaults to true.
+func (c *Config) GetBatteryEnable() bool {
+	c.mu.RLock()
+	defer c.mu.RUnlock()
+
+	return c.BatteryEnable
+}
+
+// GetBatterySoftButton reports whether a long press on a PiSugar 3 shuts the
+// node down cleanly in place of cutting the power. Defaults to true.
+func (c *Config) GetBatterySoftButton() bool {
+	c.mu.RLock()
+	defer c.mu.RUnlock()
+
+	return c.BatterySoftButton
+}
+
+// GetBatteryShutdownPercent returns the battery level that powers the node
+// off, within [5, 50], or 0 when it never does.
+func (c *Config) GetBatteryShutdownPercent() int {
+	c.mu.RLock()
+	defer c.mu.RUnlock()
+
+	return c.BatteryShutdownPercent
+}
+
+// GetBatteryShutdownDelay returns the warning time before the node powers
+// off, clamped to [10s, 300s].
+func (c *Config) GetBatteryShutdownDelay() time.Duration {
+	c.mu.RLock()
+	defer c.mu.RUnlock()
+
+	return c.BatteryShutdownDelay
 }
 
 func clampDuration(d, lo, hi time.Duration) time.Duration {

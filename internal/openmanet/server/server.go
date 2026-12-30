@@ -14,6 +14,7 @@ import (
 	bluetoothconnect "github.com/openmanet/openmanetd/internal/api/openmanet/bluetooth/v1/bluetoothv1connect"
 	commsconnect "github.com/openmanet/openmanetd/internal/api/openmanet/comms/v1/commsv1connect"
 	dashboardconnect "github.com/openmanet/openmanetd/internal/api/openmanet/dashboard/v1/dashboardv1connect"
+	batteryconnect "github.com/openmanet/openmanetd/internal/api/openmanet/battery/v1/batteryv1connect"
 	gnssconnect "github.com/openmanet/openmanetd/internal/api/openmanet/gnss/v1/gnssv1connect"
 	logsconnect "github.com/openmanet/openmanetd/internal/api/openmanet/logs/v1/logsv1connect"
 	meshjoinconnect "github.com/openmanet/openmanetd/internal/api/openmanet/mesh_join/v1/mesh_joinv1connect"
@@ -71,6 +72,7 @@ type APIServer struct {
 	SystemSnapshotter     *handlers.SystemSnapshotter
 	Logread               logs.LogProvider
 	Dmesg                 logs.LogProvider
+	Battery               handlers.BatteryProvider // nil when the board has no battery support
 	SessionStore          *auth.SessionStore
 	Authenticator         auth.Authenticator
 	Sysupgrade            *sysupgrade.Manager
@@ -211,6 +213,13 @@ func NewAPIServer(cfg APIServer) *APIServer {
 		Log: cfg.Log,
 		GPS: cfg.GPS,
 	}, connect.WithInterceptors(validateInterceptor)))
+
+	batterySvc := &handlers.BatteryService{
+		Log:     cfg.Log.With().Str("service", "battery").Logger(),
+		Battery: cfg.Battery,
+	}
+	api.Handle(batteryconnect.NewBatteryServiceHandler(batterySvc, connect.WithInterceptors(validateInterceptor)))
+	api.HandleFunc("GET /battery/details", batterySvc.HandleDetails)
 
 	// SetupService runs the first-boot wizard. The middleware exempts
 	// both RPCs from auth (see auth/middleware.go isAPISkipPath); the

@@ -17,6 +17,7 @@ import (
 	"github.com/common-nighthawk/go-figure"
 	"github.com/openmanet/openmanetd/internal/auth"
 	batmanadv "github.com/openmanet/openmanetd/internal/batman-adv"
+	"github.com/openmanet/openmanetd/internal/battery"
 	"github.com/openmanet/openmanetd/internal/blos"
 	"github.com/openmanet/openmanetd/internal/comms"
 	"github.com/openmanet/openmanetd/internal/comms/control/alsa"
@@ -319,6 +320,12 @@ func Start(staticFS fs.FS) {
 
 	apiServer.BluetoothManager = bluetoothManager
 
+	// The field stays nil without a monitor: a typed nil would pass for one.
+	batteryMonitor, waitBattery := startBatteryMonitor(ctx, cfg, logger.GetLogger("battery"))
+	if batteryMonitor != nil {
+		apiServer.Battery = batteryMonitor
+	}
+
 	api := server.NewAPIServer(apiServer)
 
 	log.Info().Msg("OpenMANETd API Server starting on port 8087")
@@ -354,6 +361,7 @@ func Start(staticFS fs.FS) {
 
 	// Cancel context to signal all context-aware goroutines (mgmt workers, hub, etc.)
 	cancel()
+	waitBattery()
 
 	_ = stopAPI(api, commsManager)
 
@@ -369,6 +377,28 @@ func Start(staticFS fs.FS) {
 
 	log.Info().Msg("Exiting OpenMANETd")
 	os.Exit(0)
+}
+
+// batteryBus is the I2C bus on the GPIO header of a Raspberry Pi 4B.
+const batteryBus = "/dev/i2c-1"
+
+// startBatteryMonitor watches the battery of a Raspberry Pi 4B. It returns a
+// nil monitor on other boards and when battery.enable is false. The caller
+// calls wait after it has ended ctx.
+func startBatteryMonitor(ctx context.Context, cfg *config.Config, log zerolog.Logger) (m *battery.Monitor, wait func()) {
+	if !cfg.GetBatteryEnable() || !board.BatterySupported() {
+		return nil, func() {}
+	}
+
+	m = &battery.Monitor{
+		Log:      log,
+		Bus:      &battery.DevBus{Path: batteryBus},
+		BusName:  batteryBus,
+		Settings: cfg,
+		PowerOff: system.PowerOff,
+	}
+
+	return m, m.Start(ctx)
 }
 
 // prepareRoapiToken returns the file with the radio device's access token. Each time that

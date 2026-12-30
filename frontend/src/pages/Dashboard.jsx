@@ -29,7 +29,10 @@ import { useGnssStatus } from '../hooks/useGnssStatus.js';
 import { useBLOSStatus } from '../hooks/useBLOSStatus.js';
 import { useNetworkInterfaces } from '../hooks/useNetworkInterfaces.js';
 import { pushSparklineSample, useSparklineSamples } from '../services/sparklineStore.js';
+import { useBatteryStatus } from '../hooks/useBatteryStatus.js';
 import { classifyAlerts, findLostPeers } from './dashboardAlerts.js';
+import { batteryAlert, batteryView } from './batteryView.js';
+import BatteryPanel from './BatteryPanel.jsx';
 import DataTable from '../components/DataTable.jsx';
 import './Dashboard.css';
 
@@ -49,6 +52,8 @@ const IFACE_POLL_MS = 30_000;
 const MESH_POLL_MS = 10000;
 const CHIP_POLL_MS = 10000;
 const CLOCK_TICK_MS = 1000;
+// Shorter than the other chips, so a shutdown countdown shows up in time.
+const BATTERY_POLL_MS = 5000;
 const LQ_HISTORY_LEN = 60;
 const NEIGHBOR_STALE_MS = 30_000;
 // A peer is considered "lost" once we have missed ~3 mesh polls; the
@@ -414,6 +419,10 @@ export default function DashboardPage() {
     () => ifaceSnapshot?.interfaces ?? [],
     [ifaceSnapshot],
   );
+  // Null on a node that cannot have a battery monitor: no panel, no chip.
+  const batterySnapshot = useBatteryStatus(BATTERY_POLL_MS);
+  const battery = batteryView(batterySnapshot, now);
+  const batteryAlertKind = battery?.alert ?? null;
   const topology = meshTopology?.topology ?? null;
   const delta = meshTopology?.delta ?? null;
 
@@ -563,8 +572,8 @@ export default function DashboardPage() {
   const tempLabel = tempAvailable ? `${cpuTemp.toFixed(1)} °C` : '—';
 
   const alerts = useMemo(
-    () => classifyAlerts({ mesh: meshData, lostPeers, delta }),
-    [meshData, lostPeers, delta],
+    () => classifyAlerts({ mesh: meshData, lostPeers, delta, battery: batteryAlert(batteryAlertKind) }),
+    [meshData, lostPeers, delta, batteryAlertKind],
   );
 
   // Acked alert texts. ACK ALL snapshots the currently-visible non-OK
@@ -670,6 +679,11 @@ export default function DashboardPage() {
               <span className="dot" /> BLOS · {blosPeers} PEERS
             </span>
           )}
+          {battery?.chip && (
+            <span className={`lat-chip ${battery.level}`}>
+              <span className="dot" /> {battery.chip}
+            </span>
+          )}
           <span className="dash-clock">{clockLocal(new Date(now))}</span>
         </div>
       </div>
@@ -683,7 +697,7 @@ export default function DashboardPage() {
 
       <div className="lat-body grid-4">
         {/* Row 1: 3 KPIs — PTT Latency lives on Comms, not here. */}
-        <div className="dashboard-kpi-row">
+        <div className={`dashboard-kpi-row${battery ? ' has-battery' : ''}`}>
           <div className="lat-panel">
             <div className="panel-head"><h3>Mesh Peers</h3></div>
             <div className="big-num">{peerCount}<span className="unit">nodes</span></div>
@@ -704,6 +718,7 @@ export default function DashboardPage() {
               )}
             </div>
           </div>
+          {battery && <BatteryPanel view={battery} />}
         </div>
 
         {/* Row 2: peers table + alerts */}

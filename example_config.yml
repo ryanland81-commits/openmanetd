@@ -24,6 +24,16 @@ gnss:
   # "internal" (local gpsd receiver, default) or "external_cot" (adopt the
   # position broadcast by a connected EUD, e.g. ATAK, as Cursor-on-Target).
   source: internal
+# Battery of a Raspberry Pi 4B, found on its own: a PiSugar 3 or 3 Plus, or a
+# MAX17048 fuel gauge wired to the battery of a PiSugar S Plus.
+# battery:
+#   enable: true              # default true; a change needs a restart
+#   shutdownPercent: 10       # power off cleanly at this level [5-50]; 0 never does;
+#                             # default 10
+#   shutdownDelaySeconds: 30  # warning time before that [10-300]; default 30
+#   softButton: true          # PiSugar 3 only: a long press shuts down cleanly and
+#                             # does not cut the power at once; default true; a
+#                             # change needs a restart
 blos:
   enable: false
 # bluetooth:

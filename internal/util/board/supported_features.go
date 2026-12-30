@@ -4,6 +4,22 @@ package board
 // overridden in tests to inject a fake board configuration.
 var newBoardConfigInfoFn = NewBoardConfigInfo //nolint:gochecknoglobals // test injection point
 
+// BatterySupported returns true if the current board is a Raspberry Pi 4B, the
+// only board whose battery hardware the daemon knows.
+func BatterySupported() bool {
+	boardConfigInfo, err := newBoardConfigInfoFn()
+	if err != nil {
+		return false
+	}
+
+	switch boardConfigInfo.Model.ID {
+	case BCM2711_MM6108_SPI, BCM2711_MM6108_SDIO, BCM2711_MM8108_USB:
+		return true
+	default:
+		return false
+	}
+}
+
 // GNSSsupoorted returns true if the current board supports GNSS (Global Navigation Satellite System).
 // It retrieves the board configuration information and checks the board model ID against
 // a list of known supported and unsupported models.
