@@ -69,7 +69,7 @@ type Status struct {
 
 // Monitor polls the battery and powers the node off when it runs low. Set the
 // exported fields before Start; Poll and Start must not be used together.
-type Monitor struct {
+type Monitor struct { //nolint:govet // fieldalignment: mu must sit directly above the fields it guards (.claude/rules/concurrency.md); the pointer-scan-optimal layout would separate them.
 	Log      zerolog.Logger
 	Bus      Bus
 	Settings Settings

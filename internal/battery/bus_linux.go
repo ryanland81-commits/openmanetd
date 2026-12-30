@@ -17,7 +17,7 @@ const (
 )
 
 // i2cMsg is struct i2c_msg.
-type i2cMsg struct {
+type i2cMsg struct { //nolint:govet // fieldalignment: the kernel sets the layout
 	addr  uint16
 	flags uint16
 	len   uint16
@@ -33,9 +33,9 @@ type i2cRdwrData struct {
 // DevBus is a Linux I2C bus such as /dev/i2c-1. It opens the device on first
 // use. It is not safe for concurrent use.
 type DevBus struct {
-	Path string
-
 	f *os.File
+
+	Path string
 }
 
 // ReadReg implements Bus. The register number and the answer travel in one

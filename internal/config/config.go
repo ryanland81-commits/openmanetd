@@ -300,6 +300,10 @@ type Config struct {
 	CommsLinkAlertsRestoredAfter time.Duration
 	CommsLinkAlertsPeerTimeout   time.Duration
 	CommsRoapiMaxTalk            time.Duration
+	BatteryShutdownDelay         time.Duration
+
+	// Battery level that powers the node off; 0 is never.
+	BatteryShutdownPercent int
 
 	// Numbers.
 	OpenMANETWebsocketPort          int
@@ -371,10 +375,8 @@ type Config struct {
 	CommsRoapiRequireToken      bool
 
 	// Battery monitor of a Raspberry Pi 4B
-	BatteryShutdownDelay   time.Duration
-	BatteryShutdownPercent int
-	BatteryEnable          bool
-	BatterySoftButton      bool
+	BatteryEnable     bool
+	BatterySoftButton bool
 }
 
 // New creates a new Config instance with the given viper instance.

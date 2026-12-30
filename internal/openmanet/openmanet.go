@@ -320,11 +320,7 @@ func Start(staticFS fs.FS) {
 
 	apiServer.BluetoothManager = bluetoothManager
 
-	// The field stays nil without a monitor: a typed nil would pass for one.
-	batteryMonitor, waitBattery := startBatteryMonitor(ctx, cfg, logger.GetLogger("battery"))
-	if batteryMonitor != nil {
-		apiServer.Battery = batteryMonitor
-	}
+	waitBattery := startBatteryMonitor(ctx, cfg, logger.GetLogger("battery"), &apiServer)
 
 	api := server.NewAPIServer(apiServer)
 
@@ -382,15 +378,16 @@ func Start(staticFS fs.FS) {
 // batteryBus is the I2C bus on the GPIO header of a Raspberry Pi 4B.
 const batteryBus = "/dev/i2c-1"
 
-// startBatteryMonitor watches the battery of a Raspberry Pi 4B. It returns a
-// nil monitor on other boards and when battery.enable is false. The caller
-// calls wait after it has ended ctx.
-func startBatteryMonitor(ctx context.Context, cfg *config.Config, log zerolog.Logger) (m *battery.Monitor, wait func()) {
+// startBatteryMonitor watches the battery of a Raspberry Pi 4B and hands the
+// monitor to api. On other boards and when battery.enable is false it does
+// nothing, and api.Battery stays nil. The caller calls wait after it has ended
+// ctx.
+func startBatteryMonitor(ctx context.Context, cfg *config.Config, log zerolog.Logger, api *server.APIServer) (wait func()) {
 	if !cfg.GetBatteryEnable() || !board.BatterySupported() {
-		return nil, func() {}
+		return func() {}
 	}
 
-	m = &battery.Monitor{
+	m := &battery.Monitor{
 		Log:      log,
 		Bus:      &battery.DevBus{Path: batteryBus},
 		BusName:  batteryBus,
@@ -398,7 +395,9 @@ func startBatteryMonitor(ctx context.Context, cfg *config.Config, log zerolog.Lo
 		PowerOff: system.PowerOff,
 	}
 
-	return m, m.Start(ctx)
+	api.Battery = m
+
+	return m.Start(ctx)
 }
 
 // prepareRoapiToken returns the file with the radio device's access token. Each time that

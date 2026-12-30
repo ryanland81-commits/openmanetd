@@ -13,7 +13,21 @@ permissions:
 
 jobs:
   go:
+    name: ${{ matrix.name }}
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: format
+            run: test -z "$(gofmt -l cmd internal | tee /dev/stderr)"
+          - name: vet
+            run: go vet ./...
+          - name: unit
+            run: go test -race -timeout 300s ./internal/...
+          - name: integration
+            run: go test -tags integration -timeout 120s ./internal/...
+          - name: lint
     steps:
       - uses: actions/checkout@v5
         with:
@@ -24,19 +38,11 @@ jobs:
       - name: Install dependencies
         run: sudo apt update && sudo apt install -y build-essential libnl-3-dev libnl-genl-3-dev libgps-dev libcap-dev libopus-dev libopusfile-dev pkg-config portaudio19-dev batctl net-tools alfred iproute2 libhidapi-dev libusb-1.0-0-dev libudev-dev libpam0g-dev
       - run: make alfred
-      - name: Format
-        run: test -z "$(gofmt -l cmd internal | tee /dev/stderr)"
-      - name: Vet
-        if: always()
-        run: go vet ./...
-      - name: Unit tests
-        if: always()
-        run: go test -race -timeout 300s ./internal/...
-      - name: Integration tests
-        if: always()
-        run: go test -tags integration -timeout 120s ./internal/...
+      - name: ${{ matrix.name }}
+        if: matrix.run
+        run: ${{ matrix.run }}
       - name: Lint
-        if: always()
+        if: matrix.name == 'lint'
         uses: golangci/golangci-lint-action@v9
         with:
           version: v2.13.1
